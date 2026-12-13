@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台灣斷層 3D｜教學示意</title>
+<style>
+:root{--bg:#0d1420;--card:#16202f;--card2:#1c2a3d;--ink:#e8eef6;--mut:#9db2c8;--acc:#ffb347;--acc2:#ff6b5e;--line:#2a3c52;--ok:#57d9a3}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{padding:18px 16px 6px;max-width:1080px;margin:auto}
+h1{margin:0;font-size:1.55rem}
+.sub{color:var(--mut);margin:4px 0 0;font-size:.92rem}
+main{max-width:1080px;margin:auto;padding:12px 16px 24px;display:grid;gap:14px}
+@media(min-width:860px){main{grid-template-columns:1.65fr 1fr}.wide{grid-column:1/-1}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h2{margin:0 0 8px;font-size:1.05rem}
+canvas{display:block;width:100%;height:auto;background:linear-gradient(#0a101b,#101b2a);border:1px solid var(--line);border-radius:10px;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 0}
+button{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:.92rem;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.on{background:var(--acc);color:#231603;border-color:var(--acc);font-weight:700}
+label{font-size:.9rem;color:var(--mut)}
+input[type=range]{flex:1;min-width:120px;accent-color:var(--acc)}
+.val{font-variant-numeric:tabular-nums;color:var(--acc);font-weight:700;min-width:4.2em}
+.tag{display:inline-block;background:#3a2a12;color:var(--acc);border:1px solid #6b4d1c;border-radius:6px;padding:0 7px;font-size:.78rem;margin-left:6px;vertical-align:middle}
+.faultbtns{display:flex;flex-wrap:wrap;gap:6px}
+.faultbtns button{font-size:.86rem;padding:5px 11px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+td,th{padding:5px 6px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:600;white-space:nowrap}
+.small{font-size:.85rem;color:var(--mut)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:.85rem;color:var(--mut);margin-top:8px}
+footer{max-width:1080px;margin:auto;padding:0 16px 28px;color:var(--mut);font-size:.84rem}
+.kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.kpi div{background:var(--card2);border-radius:10px;padding:8px;text-align:center}
+.kpi b{display:block;font-size:1.12rem;color:var(--acc)}
+.kpi span{font-size:.78rem;color:var(--mut)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🪨 台灣斷層 3D<span class="tag">教學示意</span></h1>
+  <p class="sub">拖曳旋轉、滾輪／雙指縮放，俯瞰台灣地塊下方的活動斷層面（示意位置與傾角）與歷史強震震源（約略位置）。點選斷層面或下方按鈕查看簡介。</p>
+</header>
+<main>
+  <section class="card">
+    <h2 id="viewTitle">三維地塊檢視（示意）</h2>
+    <canvas id="cv" width="760" height="560" aria-label="台灣斷層三維示意圖"></canvas>
+    <div class="row">
+      <button id="btnReset" type="button">重置視角</button>
+      <button id="btnTop" type="button">俯視（地圖）</button>
+      <button id="btnSide" type="button">側視（由南看）</button>
+      <button id="btnSection" type="button" aria-pressed="false">東西向剖面</button>
+      <button id="btnSpin" type="button" aria-pressed="false">自動旋轉</button>
+    </div>
+    <div class="row">
+      <label for="depthRange">震源深度上限</label>
+      <input id="depthRange" type="range" min="5" max="40" step="1" value="40">
+      <span class="val" id="depthVal">40 km</span>
+    </div>
+    <div class="row">
+      <label for="magRange">震級下限</label>
+      <input id="magRange" type="range" min="6" max="7.3" step="0.1" value="6">
+      <span class="val" id="magVal">M ≥ 6.0</span>
+    </div>
+    <div class="row">
+      <label for="latRange">剖面緯度</label>
+      <input id="latRange" type="range" min="22.2" max="25.1" step="0.05" value="23.8">
+      <span class="val" id="latVal">23.80°N</span>
+    </div>
+    <div class="legend">
+      <span>⬤ 紅點＝歷史強震震源（約略，大小∝震級）</span>
+      <span>▭ 彩色面＝斷層面（示意傾角）</span>
+      <span>地塊深度誇張 ×1.6 以便觀察</span>
+    </div>
+    <div class="kpi">
+      <div><b id="kFaults">–</b><span>示意斷層（條）</span></div>
+      <div><b id="kQuakes">–</b><span>顯示震源（個）</span></div>
+      <div><b id="kMaxMag">–</b><span>顯示最大震級</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>斷層簡介<span class="tag">示意資料</span></h2>
+    <div class="faultbtns" id="faultBtns"></div>
+    <div id="info" style="margin-top:12px"></div>
+    <p class="small">斷層地表跡線、傾角、滑移速率均為教學簡化示意，未依比例精確測繪；實際活動斷層分布請查經濟部地質調查及礦業管理中心公布資料。</p>
+  </section>
+
+  <section class="card wide">
+    <h2>歷史強震震源（約略位置與深度）</h2>
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>年份</th><th>地震（通稱）</th><th>震級（約略）</th><th>深度（約略）</th><th>相對能量*</th><th>最接近的示意斷層</th></tr></thead>
+      <tbody id="quakeRows"></tbody>
+    </table>
+    </div>
+    <p class="small">*相對能量以 Gutenberg–Richter 關係 log₁₀E = 1.5M + 4.8（E 單位焦耳）換算，以 M6.0 為 1 倍；震級每差 1 級，能量約差 31.6 倍。早期地震震級與位置為歷史推估，僅供教學約略參考。</p>
+  </section>
+</main>
+<footer>
+  <p>免責聲明：本頁為教學示意，非地質調查官方資料。斷層位置、傾角與震源座標皆為簡化約略值，不得用於工程設計、土地開發、地震風險評估或任何安全決策。正式資料請以經濟部地質調查及礦業管理中心、中央氣象署公布者為準。</p>
+</footer>
+
+<script>
+(function(){
+'use strict';
+/* ---------- 資料（教學示意 / 約略） ---------- */
+var ORIGIN = { lon: 121.0, lat: 23.5 };
+var KM_PER_DEG_LAT = 111.0;
+var KM_PER_DEG_LON = 111.0 * Math.cos(23.5 * Math.PI / 180); // ≈101.8
+var VERT_EXAG = 1.6;
+var BLOCK_DEPTH = 40; // km
+
+var FAULTS = [
+  { id:'chelunpu', name:'車籠埔斷層', color:'#ff6b5e', type:'逆斷層', dip:30, dipAz:90,
+    trace:[[120.88,24.38],[120.78,24.12],[120.72,23.86],[120.66,23.58]],
+    depthTop:0, depthBottom:16, slip:'約 10–20 mm/yr（示意）',
+    desc:'1999 年集集地震（M7.3，約略）的發震斷層，沿台中、南投丘陵西緣延伸，斷層面東傾約 30°（示意），地表破裂長達約 100 公里。' },
+  { id:'meishan', name:'梅山斷層', color:'#ffb347', type:'右移兼逆移', dip:65, dipAz:180,
+    trace:[[120.62,23.66],[120.50,23.58],[120.40,23.52]],
+    depthTop:0, depthBottom:12, slip:'約 5 mm/yr（示意）',
+    desc:'1906 年梅山地震（M7.1，約略）相關斷層，位於嘉義梅山一帶，走向約西北西—東南東，傾角陡（示意）。' },
+  { id:'chukou', name:'觸口斷層', color:'#ffd166', type:'逆斷層', dip:45, dipAz:90,
+    trace:[[120.64,23.52],[120.58,23.30],[120.54,23.08]],
+    depthTop:0, depthBottom:15, slip:'約 10 mm/yr（示意）',
+    desc:'沿嘉義、台南東側山麓延伸的逆斷層（示意跡線），為西部麓山帶前緣構造之一。' },
+  { id:'chishan', name:'旗山斷層', color:'#c3e88d', type:'逆斷層', dip:50, dipAz:90,
+    trace:[[120.58,23.02],[120.50,22.86],[120.46,22.72]],
+    depthTop:0, depthBottom:14, slip:'約 5–10 mm/yr（示意）',
+    desc:'高雄旗山、美濃一帶的逆斷層（示意），2016 年美濃地震震源位於其附近深部（約略）。' },
+  { id:'chaochou', name:'潮州斷層', color:'#57d9a3', type:'逆斷層', dip:60, dipAz:90,
+    trace:[[120.68,22.70],[120.64,22.48],[120.62,22.28]],
+    depthTop:0, depthBottom:15, slip:'約 5 mm/yr（示意）',
+    desc:'屏東平原東緣、中央山脈西麓的逆斷層（示意跡線），分隔屏東平原與山地。' },
+  { id:'hsincheng', name:'新城斷層', color:'#4cc9f0', type:'逆斷層', dip:60, dipAz:135,
+    trace:[[121.02,24.88],[120.96,24.74],[120.90,24.62]],
+    depthTop:0, depthBottom:12, slip:'約 3 mm/yr（示意）',
+    desc:'新竹、苗栗一帶的逆斷層（示意），1935 年新竹—台中地震與其鄰近斷層活動有關（約略）。' },
+  { id:'milun', name:'米崙斷層', color:'#f72585', type:'左移兼逆移', dip:60, dipAz:270,
+    trace:[[121.63,24.08],[121.61,23.98],[121.60,23.90]],
+    depthTop:0, depthBottom:14, slip:'約 10 mm/yr（示意）',
+    desc:'花蓮市北側的活動斷層（示意），2018 年花蓮地震（M6.4，約略）與其活動有關，斷層面西傾（示意）。' },
+  { id:'longvalley', name:'花東縱谷斷層', color:'#b388ff', type:'逆斷層（縱谷斷層帶）', dip:55, dipAz:90,
+    trace:[[121.38,23.92],[121.28,23.55],[121.18,23.20],[121.10,22.88]],
+    depthTop:0, depthBottom:20, slip:'約 20–30 mm/yr（示意）',
+    desc:'菲律賓海板塊與歐亞板塊碰撞縫合帶（示意），海岸山脈沿此向西逆衝，2022 年池上地震發生於縱谷一帶（約略）。' },
+  { id:'lingding', name:'嶺頂斷層', color:'#ff9e6b', type:'逆斷層', dip:50, dipAz:90,
+    trace:[[121.45,23.72],[121.36,23.50],[121.30,23.32]],
+    depthTop:0, depthBottom:16, slip:'約 15 mm/yr（示意）',
+    desc:'海岸山脈西側、縱谷東緣的逆斷層（示意跡線），與縱谷斷層帶共同吸收板塊聚合變形。' }
+];
+
+var QUAKES = [
+  { year:1906, name:'梅山地震', mag:7.1, lon:120.45, lat:23.55, depth:6 },
+  { year:1935, name:'新竹—台中地震', mag:7.1, lon:120.80, lat:24.35, depth:5 },
+  { year:1951, name:'花東縱谷地震', mag:7.3, lon:121.25, lat:23.15, depth:10 },
+  { year:1964, name:'白河地震', mag:6.3, lon:120.48, lat:23.22, depth:18 },
+  { year:1986, name:'花蓮地震', mag:6.8, lon:121.75, lat:24.05, depth:15 },
+  { year:1999, name:'集集地震', mag:7.3, lon:120.82, lat:23.85, depth:8 },
+  { year:2010, name:'甲仙地震', mag:6.4, lon:120.72, lat:23.02, depth:23 },
+  { year:2016, name:'美濃地震', mag:6.6, lon:120.54, lat:22.93, depth:15 },
+  { year:2018, name:'花蓮地震', mag:6.4, lon:121.69, lat:24.14, depth:10 },
+  { year:2022, name:'池上地震', mag:6.8, lon:121.32, lat:23.14, depth:7 },
+  { year:2024, name:'花蓮地震', mag:7.2, lon:121.67, lat:23.77, depth:16 }
+];
+
+/* 台灣海岸線約略多邊形（示意） */
+var TAIWAN = [
+  [121.95,25.30],[121.75,25.20],[121.45,25.15],[121.05,24.95],[120.85,24.65],
+  [120.55,24.30],[120.15,23.95],[120.10,23.55],[120.20,23.15],[120.15,22.75],
+  [120.30,22.45],[120.85,21.95],[121.00,22.15],[121.15,22.65],[121.35,23.15],
+  [121.55,23.60],[121.65,24.05],[121.85,24.60],[121.95,25.00]
+];
+
+/* ---------- 幾何 / 物理核心邏輯 ---------- */
+function lonLatToXY(lon, lat){
+  return { x:(lon-ORIGIN.lon)*KM_PER_DEG_LON, y:(lat-ORIGIN.lat)*KM_PER_DEG_LAT };
+}
+function xyToLonLat(x, y){
+  return { lon: ORIGIN.lon + x/KM_PER_DEG_LON, lat: ORIGIN.lat + y/KM_PER_DEG_LAT };
+}
+function dipOffsetKm(fault, depth){ // 自地表跡線沿傾向的水平位移
+  var d = Math.max(0, depth - fault.depthTop);
+  return d / Math.tan(fault.dip * Math.PI/180);
+}
+function dipUnit(fault){ // 傾向單位向量（x 東、y 北），方位角自北順時針
+  var a = fault.dipAz * Math.PI/180;
+  return { x: Math.sin(a), y: Math.cos(a) };
+}
+/* 斷層面上任一點：t 為沿跡線比例 0..1，depth 為深度 km；回傳 {x,y,z} z=深度（向下為正） */
+function pointOnFault(fault, t, depth){
+  var tr = fault.trace, n = tr.length;
+  var ft = Math.min(0.999999, Math.max(0, t)) * (n-1);
+  var i = Math.floor(ft), f = ft - i;
+  var lon = tr[i][0] + (tr[i+1][0]-tr[i][0])*f;
+  var lat = tr[i][1] + (tr[i+1][1]-tr[i][1])*f;
+  var p = lonLatToXY(lon, lat), u = dipUnit(fault), off = dipOffsetKm(fault, depth);
+  return { x: p.x + u.x*off, y: p.y + u.y*off, z: depth };
+}
+function faultCorners(fault){
+  var top = [], bottom = [];
+  for (var i=0;i<fault.trace.length;i++){
+    var t = fault.trace.length===1 ? 0 : i/(fault.trace.length-1);
+    top.push(pointOnFault(fault, t, fault.depthTop));
+    bottom.push(pointOnFault(fault, t, fault.depthBottom));
+  }
+  return { top:top, bottom:bottom };
+}
+function faultAreaKm2(fault){ // 跡線長 × 下傾寬（示意）
+  var len = 0;
+  for (var i=0;i<fault.trace.length-1;i++){
+    var a = lonLatToXY(fault.trace[i][0], fault.trace[i][1]);
+    var b = lonLatToXY(fault.trace[i+1][0], fault.trace[i+1][1]);
+    len += Math.hypot(b.x-a.x, b.y-a.y);
+  }
+  var downDip = (fault.depthBottom-fault.depthTop)/Math.sin(fault.dip*Math.PI/180);
+  return { strikeLengthKm:len, downDipWidthKm:downDip, areaKm2:len*downDip };
+}
+function energyJoules(mag){ return Math.pow(10, 1.5*mag + 4.8); }
+function energyRatio(mag, ref){ return Math.pow(10, 1.5*(mag-(ref==null?6:ref))); }
+function magRadiusPx(mag){ return 3 + Math.pow(10, 0.5*(mag-6)) * 3.2; } // 面積約∝能量^1/3 的視覺縮放
+
+function distToSegmentKm(px,py,ax,ay,bx,by){
+  var dx=bx-ax, dy=by-ay, L2=dx*dx+dy*dy;
+  var t = L2===0 ? 0 : Math.max(0, Math.min(1, ((px-ax)*dx+(py-ay)*dy)/L2));
+  return Math.hypot(px-(ax+t*dx), py-(ay+t*dy));
+}
+function nearestFault(lon, lat){
+  var p = lonLatToXY(lon,lat), best=null;
+  FAULTS.forEach(function(f){
+    for (var i=0;i<f.trace.length-1;i++){
+      var a=lonLatToXY(f.trace[i][0],f.trace[i][1]);
+      var b=lonLatToXY(f.trace[i+1][0],f.trace[i+1][1]);
+      var d=distToSegmentKm(p.x,p.y,a.x,a.y,b.x,b.y);
+      if (!best || d<best.distanceKm) best={ fault:f, distanceKm:d };
+    }
+  });
+  return best;
+}
+function filterQuakes(opts){
+  opts = opts||{};
+  var maxDepth = opts.maxDepth==null?Infinity:opts.maxDepth;
+  var minMag = opts.minMag==null?-Infinity:opts.minMag;
+  return QUAKES.filter(function(q){ return q.depth<=maxDepth && q.mag>=minMag; });
+}
+/* 東西向剖面：在指定緯度，斷層面與剖面的交線（x 東距 km、depth） */
+function sectionForFault(fault, lat){
+  var tr=fault.trace, lonAt=null;
+  for (var i=0;i<tr.length-1;i++){
+    var a=tr[i], b=tr[i+1];
+    if ((a[1]-lat)*(b[1]-lat)<=0 && a[1]!==b[1]){
+      var f=(lat-a[1])/(b[1]-a[1]); lonAt=a[0]+(b[0]-a[0])*f; break;
+    }
+  }
+  if (lonAt===null){ // 跡線未跨此緯度：取最接近的跡線點
+    var best=tr[0];
+    tr.forEach(function(p){ if (Math.abs(p[1]-lat)<Math.abs(best[1]-lat)) best=p; });
+    lonAt=best[0];
+  }
+  var xTop=lonLatToXY(lonAt,lat).x;
+  var u=dipUnit(fault);
+  var xBottom=xTop + u.x*dipOffsetKm(fault, fault.depthBottom);
+  return { faultId:fault.id, xTop:xTop, xBottom:xBottom,
+           depthTop:fault.depthTop, depthBottom:fault.depthBottom,
+           crosses: tr.some(function(p){return p[1]>=lat;}) && tr.some(function(p){return p[1]<=lat;}) };
+}
+function apparentDipDeg(fault, sectionAz){ // 剖面方位與傾向夾角造成的視傾角
+  var diff=(fault.dipAz-(sectionAz==null?90:sectionAz))*Math.PI/180;
+  return Math.atan(Math.tan(fault.dip*Math.PI/180)*Math.cos(diff))*180/Math.PI;
+}
+
+/* ---------- 視角 / 投影 ---------- */
+var view = { az:-28, el:38, scale:1.55, cx:380, cy:285 };
+var DEFAULT_VIEW = { az:-28, el:38, scale:1.55 };
+function rotate3(p, azDeg, elDeg){ // p:{x東,y北,z上}；先繞 z 軸偏航，再繞 x 軸俯仰
+  var az=azDeg*Math.PI/180, el=elDeg*Math.PI/180;
+  var x1=p.x*Math.cos(az)-p.y*Math.sin(az);
+  var y1=p.x*Math.sin(az)+p.y*Math.cos(az);
+  var y2=y1*Math.cos(el)-p.z*Math.sin(el);
+  var z2=y1*Math.sin(el)+p.z*Math.cos(el);
+  return { x:x1, y:y2, z:z2 }; // y 為視線深度（越大越遠）
+}
+function project(p, v){ // p 世界座標 km（z 上）；回傳螢幕座標
+  v=v||view;
+  var r=rotate3(p, v.az, v.el);
+  return { sx:v.cx + r.x*v.scale, sy:v.cy - r.z*v.scale, depth:r.y };
+}
+function worldFromGeo(lon, lat, depthKm){
+  var p=lonLatToXY(lon,lat);
+  return { x:p.x, y:p.y, z:-(depthKm||0)*VERT_EXAG };
+}
+function rotateBy(dAz, dEl){
+  view.az=((view.az+dAz+540)%360)-180;
+  view.el=Math.max(-85, Math.min(85, view.el+dEl));
+  draw(); return { az:view.az, el:view.el };
+}
+function zoomBy(factor){
+  view.scale=Math.max(0.5, Math.min(5, view.scale*factor));
+  draw(); return view.scale;
+}
+function setView(v){
+  if (v.az!=null) view.az=v.az;
+  if (v.el!=null) view.el=Math.max(-85,Math.min(85,v.el));
+  if (v.scale!=null) view.scale=Math.max(0.5,Math.min(5,v.scale));
+  draw(); return { az:view.az, el:view.el, scale:view.scale };
+}
+function pointInPolygon(x,y,poly){
+  var inside=false;
+  for (var i=0,j=poly.length-1;i<poly.length;j=i++){
+    var xi=poly[i].sx, yi=poly[i].sy, xj=poly[j].sx, yj=poly[j].sy;
+    if (((yi>y)!==(yj>y)) && x < (xj-xi)*(y-yi)/(yj-yi)+xi) inside=!inside;
+  }
+  return inside;
+}
+
+/* ---------- 狀態 ---------- */
+var state = { selectedId:'chelunpu', maxDepth:40, minMag:6.0, section:false, sectionLat:23.8, spinning:false };
+var lastPolys = []; // {faultId, poly:[{sx,sy}], depth}
+function faultById(id){ for (var i=0;i<FAULTS.length;i++) if (FAULTS[i].id===id) return FAULTS[i]; return null; }
+function selectFault(id){
+  var f=faultById(id); if (!f) return null;
+  state.selectedId=id; renderInfo(); draw(); return f;
+}
+function pickFault(sx, sy){ // 由最前面（depth 最小）的面開始找
+  var sorted=lastPolys.slice().sort(function(a,b){return a.depth-b.depth;});
+  for (var i=0;i<sorted.length;i++)
+    if (pointInPolygon(sx,sy,sorted[i].poly)) return sorted[i].faultId;
+  return null;
+}
+function visibleQuakes(){ return filterQuakes({maxDepth:state.maxDepth, minMag:state.minMag}); }
+
+/* ---------- 繪圖（canvas null-guarded） ---------- */
+var cv=document.getElementById('cv'), ctx=null;
+try{ ctx=cv.getContext('2d'); }catch(e){ ctx=null; }
+function polyPath(pts){
+  ctx.beginPath();
+  pts.forEach(function(p,i){ i?ctx.lineTo(p.sx,p.sy):ctx.moveTo(p.sx,p.sy); });
+  ctx.closePath();
+}
+function draw(){
+  computePolys();
+  if (!ctx) return;
+  var W=cv.width,H=cv.height;
+  view.cx=W/2; view.cy=H/2+10;
+  ctx.clearRect(0,0,W,H);
+  if (state.section){ drawSection(W,H); return; }
+  var items=[];
+  // 地塊側面與底面
+  var outline=TAIWAN.map(function(p){return worldFromGeo(p[0],p[1],0);});
+  var bottom=TAIWAN.map(function(p){return worldFromGeo(p[0],p[1],BLOCK_DEPTH);});
+  items.push({depth:1e9, fn:function(){
+    polyPath(bottom.map(function(p){return project(p);}));
+    ctx.fillStyle='rgba(40,60,85,0.55)'; ctx.fill();
+  }});
+  for (var i=0;i<outline.length;i++){
+    (function(i){
+      var a=outline[i], b=outline[(i+1)%outline.length];
+      var a2=bottom[i], b2=bottom[(i+1)%outline.length];
+      var quad=[a,b,b2,a2].map(function(p){return project(p);});
+      var d=quad.reduce(function(s,p){return s+p.depth;},0)/4;
+      items.push({depth:d+500, fn:function(){
+        polyPath(quad); ctx.fillStyle='rgba(52,78,108,0.35)'; ctx.fill();
+        ctx.strokeStyle='rgba(120,160,200,0.25)'; ctx.stroke();
+      }});
+    })(i);
+  }
+  // 深度格線（10/20/30 km 台灣輪廓）
+  [10,20,30].forEach(function(dep){
+    var ring=TAIWAN.map(function(p){return project(worldFromGeo(p[0],p[1],dep));});
+    items.push({depth:400, fn:function(){
+      polyPath(ring); ctx.strokeStyle='rgba(140,175,215,0.18)'; ctx.setLineDash([4,4]); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle='rgba(157,178,200,0.8)'; ctx.font='11px system-ui';
+      ctx.fillText(dep+' km', ring[4].sx+4, ring[4].sy);
+    }});
+  });
+  // 斷層面
+  lastPolys.forEach(function(lp){
+    var f=faultById(lp.faultId), sel=f.id===state.selectedId;
+    items.push({depth:lp.depth, fn:function(){
+      polyPath(lp.poly);
+      ctx.fillStyle=f.color+(sel?'cc':'77'); ctx.fill();
+      ctx.strokeStyle=sel?'#ffffff':f.color; ctx.lineWidth=sel?2:1; ctx.stroke(); ctx.lineWidth=1;
+      var c=lp.poly[0];
+      ctx.fillStyle='#e8eef6'; ctx.font=(sel?'bold ':'')+'12px system-ui';
+      ctx.fillText(f.name.replace('斷層',''), c.sx+5, c.sy-5);
+    }});
+  });
+  // 地表（半透明，畫在斷層之後但震源之前）
+  items.push({depth:-400, fn:function(){
+    polyPath(outline.map(function(p){return project(p);}));
+    ctx.fillStyle='rgba(87,217,163,0.13)'; ctx.fill();
+    ctx.strokeStyle='rgba(87,217,163,0.75)'; ctx.lineWidth=1.6; ctx.stroke(); ctx.lineWidth=1;
+  }});
+  items.sort(function(a,b){return b.depth-a.depth;}).forEach(function(it){ it.fn(); });
+  // 震源（最上層）
+  visibleQuakes().forEach(function(q){
+    var p=project(worldFromGeo(q.lon,q.lat,q.depth));
+    var r=magRadiusPx(q.mag);
+    ctx.beginPath(); ctx.arc(p.sx,p.sy,r,0,Math.PI*2);
+    ctx.fillStyle='rgba(255,70,55,0.85)'; ctx.fill();
+    ctx.strokeStyle='#ffd9d4'; ctx.stroke();
+    ctx.fillStyle='#ffb3ab'; ctx.font='11px system-ui';
+    ctx.fillText(q.year+' M'+q.mag.toFixed(1), p.sx+r+3, p.sy+4);
+  });
+  ctx.fillStyle='rgba(157,178,200,0.9)'; ctx.font='12px system-ui';
+  ctx.fillText('方位 '+Math.round(view.az)+'°　俯角 '+Math.round(view.el)+'°　（示意圖，深度誇張 ×'+VERT_EXAG+'）', 12, H-12);
+  // 指北針（北向單位向量投影）
+  var n0=project({x:0,y:0,z:0}), n1=project({x:0,y:60,z:0});
+  var dx=n1.sx-n0.sx, dy=n1.sy-n0.sy, L=Math.hypot(dx,dy)||1;
+  ctx.strokeStyle='#ffb347'; ctx.beginPath();
+  ctx.moveTo(W-42,52); ctx.lineTo(W-42+dx/L*26,52+dy/L*26); ctx.stroke();
+  ctx.fillStyle='#ffb347'; ctx.fillText('N', W-42+dx/L*34-4, 52+dy/L*34+4);
+}
+function computePolys(){
+  lastPolys=FAULTS.map(function(f){
+    var c=faultCorners(f);
+    var pts=c.top.concat(c.bottom.slice().reverse()).map(function(p){
+      return project({x:p.x, y:p.y, z:-p.z*VERT_EXAG});
+    });
+    var d=pts.reduce(function(s,p){return s+p.depth;},0)/pts.length;
+    return { faultId:f.id, poly:pts, depth:d };
+  });
+  return lastPolys;
+}
+function drawSection(W,H){
+  var lat=state.sectionLat;
+  var xMin=-170,xMax=170,dMax=42;
+  var px=function(x){return 60+(x-xMin)/(xMax-xMin)*(W-90);};
+  var py=function(d){return 46+d/dMax*(H-110);};
+  ctx.strokeStyle='rgba(140,175,215,0.25)'; ctx.fillStyle='rgba(157,178,200,0.9)'; ctx.font='11px system-ui';
+  [0,10,20,30,40].forEach(function(d){
+    ctx.beginPath(); ctx.moveTo(px(xMin),py(d)); ctx.lineTo(px(xMax),py(d)); ctx.stroke();
+    ctx.fillText(d+' km', 14, py(d)+4);
+  });
+  ctx.fillText('西', px(xMin), 34); ctx.fillText('東', px(xMax)-12, 34);
+  ctx.fillText('東西向剖面 @ '+lat.toFixed(2)+'°N（示意）', W/2-80, 34);
+  // 地表線（台灣陸地約略範圍：以該緯度海岸線交點估計）
+  var lons=[];
+  for (var i=0;i<TAIWAN.length;i++){
+    var a=TAIWAN[i], b=TAIWAN[(i+1)%TAIWAN.length];
+    if ((a[1]-lat)*(b[1]-lat)<=0 && a[1]!==b[1]) lons.push(a[0]+(b[0]-a[0])*(lat-a[1])/(b[1]-a[1]));
+  }
+  if (lons.length>=2){
+    var xw=lonLatToXY(Math.min.apply(null,lons),lat).x, xe=lonLatToXY(Math.max.apply(null,lons),lat).x;
+    ctx.fillStyle='rgba(87,217,163,0.18)';
+    ctx.fillRect(px(xw),py(0)-8,px(xe)-px(xw),8);
+    ctx.strokeStyle='rgba(87,217,163,0.8)';
+    ctx.beginPath(); ctx.moveTo(px(xw),py(0)); ctx.lineTo(px(xe),py(0)); ctx.stroke();
+  }
+  FAULTS.forEach(function(f){
+    var s=sectionForFault(f,lat), sel=f.id===state.selectedId;
+    ctx.strokeStyle=f.color; ctx.lineWidth=sel?4:2.5;
+    ctx.globalAlpha=s.crosses?1:0.35;
+    ctx.beginPath(); ctx.moveTo(px(s.xTop),py(s.depthTop)); ctx.lineTo(px(s.xBottom),py(s.depthBottom)); ctx.stroke();
+    ctx.globalAlpha=1; ctx.lineWidth=1;
+    ctx.fillStyle=f.color; ctx.font=(sel?'bold ':'')+'12px system-ui';
+    ctx.fillText(f.name.replace('斷層',''), px(s.xTop)+4, py(s.depthTop)-6);
+  });
+  visibleQuakes().forEach(function(q){
+    if (Math.abs(q.lat-lat)>0.55) return;
+    var x=lonLatToXY(q.lon,q.lat).x;
+    ctx.beginPath(); ctx.arc(px(x),py(q.depth),magRadiusPx(q.mag),0,Math.PI*2);
+    ctx.fillStyle='rgba(255,70,55,0.85)'; ctx.fill(); ctx.strokeStyle='#ffd9d4'; ctx.stroke();
+    ctx.fillStyle='#ffb3ab'; ctx.font='11px system-ui';
+    ctx.fillText(q.year+' M'+q.mag.toFixed(1), px(x)+9, py(q.depth)+4);
+  });
+  ctx.fillStyle='rgba(157,178,200,0.9)';
+  ctx.fillText('淡色斷層＝跡線未跨此緯度，以最接近點示意；震源為緯度 ±0.55° 內約略投影。', 12, H-12);
+}
+
+/* ---------- UI ---------- */
+function $(id){return document.getElementById(id);}
+function renderInfo(){
+  var f=faultById(state.selectedId); if(!f) return;
+  var a=faultAreaKm2(f);
+  $('info').innerHTML=
+    '<h3 style="margin:0 0 6px"><span class="dot" style="background:'+f.color+'"></span>'+f.name+
+    '<span class="tag">示意</span></h3><p style="margin:0 0 8px">'+f.desc+'</p>'+
+    '<table>'+
+    '<tr><th>類型</th><td>'+f.type+'</td></tr>'+
+    '<tr><th>傾角（示意）</th><td>'+f.dip+'°，傾向方位 '+f.dipAz+'°</td></tr>'+
+    '<tr><th>東西剖面視傾角</th><td>'+apparentDipDeg(f,90).toFixed(1)+'°</td></tr>'+
+    '<tr><th>深度範圍（示意）</th><td>'+f.depthTop+'–'+f.depthBottom+' km</td></tr>'+
+    '<tr><th>跡線長（示意）</th><td>約 '+a.strikeLengthKm.toFixed(0)+' km</td></tr>'+
+    '<tr><th>斷層面面積（示意）</th><td>約 '+a.areaKm2.toFixed(0)+' km²</td></tr>'+
+    '<tr><th>滑移速率</th><td>'+f.slip+'</td></tr></table>';
+  Array.prototype.forEach.call($('faultBtns').children,function(b){
+    b.classList.toggle('on', b.getAttribute('data-id')===f.id);
+  });
+}
+function renderQuakes(){
+  var qs=visibleQuakes();
+  $('quakeRows').innerHTML=qs.map(function(q){
+    var nf=nearestFault(q.lon,q.lat);
+    return '<tr><td>'+q.year+'</td><td>'+q.name+'</td><td>M'+q.mag.toFixed(1)+'</td><td>'+q.depth+' km</td>'+
+      '<td>'+energyRatio(q.mag).toFixed(1)+' 倍</td><td>'+nf.fault.name+'（約 '+nf.distanceKm.toFixed(0)+' km）</td></tr>';
+  }).join('') || '<tr><td colspan="6">此篩選條件下無震源</td></tr>';
+  $('kFaults').textContent=FAULTS.length;
+  $('kQuakes').textContent=qs.length;
+  $('kMaxMag').textContent=qs.length?('M'+Math.max.apply(null,qs.map(function(q){return q.mag;})).toFixed(1)):'–';
+}
+FAULTS.forEach(function(f){
+  var b=document.createElement('button');
+  b.type='button'; b.setAttribute('data-id',f.id);
+  b.innerHTML='<span class="dot" style="background:'+f.color+'"></span>'+f.name;
+  b.addEventListener('click',function(){ selectFault(f.id); });
+  $('faultBtns').appendChild(b);
+});
+$('depthRange').addEventListener('input',function(e){
+  state.maxDepth=+e.target.value; $('depthVal').textContent=state.maxDepth+' km';
+  renderQuakes(); draw();
+});
+$('magRange').addEventListener('input',function(e){
+  state.minMag=+e.target.value; $('magVal').textContent='M ≥ '+state.minMag.toFixed(1);
+  renderQuakes(); draw();
+});
+$('latRange').addEventListener('input',function(e){
+  state.sectionLat=+e.target.value; $('latVal').textContent=state.sectionLat.toFixed(2)+'°N';
+  if (state.section) draw();
+});
+$('btnReset').addEventListener('click',function(){ setView(DEFAULT_VIEW); });
+$('btnTop').addEventListener('click',function(){ state.section=false; syncSectionBtn(); setView({az:0,el:85}); });
+$('btnSide').addEventListener('click',function(){ state.section=false; syncSectionBtn(); setView({az:0,el:4}); });
+function syncSectionBtn(){
+  $('btnSection').classList.toggle('on',state.section);
+  $('btnSection').setAttribute('aria-pressed',state.section?'true':'false');
+  $('viewTitle').textContent=state.section?'東西向剖面檢視（示意）':'三維地塊檢視（示意）';
+}
+$('btnSection').addEventListener('click',function(){
+  state.section=!state.section; syncSectionBtn(); draw();
+});
+var spinTimer=null;
+$('btnSpin').addEventListener('click',function(){
+  state.spinning=!state.spinning;
+  this.classList.toggle('on',state.spinning);
+  this.setAttribute('aria-pressed',state.spinning?'true':'false');
+  if (state.spinning && typeof setInterval!=='undefined')
+    spinTimer=setInterval(function(){ rotateBy(1.2,0); },50);
+  else if (spinTimer){ clearInterval(spinTimer); spinTimer=null; }
+});
+/* 拖曳旋轉 / 點選斷層 / 滾輪縮放 */
+var drag=null;
+function canvasPos(e){
+  var r=cv.getBoundingClientRect();
+  var cx=(e.touches&&e.touches[0]?e.touches[0].clientX:e.clientX);
+  var cy=(e.touches&&e.touches[0]?e.touches[0].clientY:e.clientY);
+  return { x:(cx-r.left)*(cv.width/(r.width||cv.width)), y:(cy-r.top)*(cv.height/(r.height||cv.height)) };
+}
+cv.addEventListener('pointerdown',function(e){ drag={p:canvasPos(e),moved:0}; });
+cv.addEventListener('pointermove',function(e){
+  if(!drag) return;
+  var p=canvasPos(e), dx=p.x-drag.p.x, dy=p.y-drag.p.y;
+  drag.moved+=Math.abs(dx)+Math.abs(dy); drag.p=p;
+  if (!state.section) rotateBy(dx*0.35, dy*0.25);
+});
+cv.addEventListener('pointerup',function(e){
+  if (drag && drag.moved<6 && !state.section){
+    var p=canvasPos(e), id=pickFault(p.x,p.y);
+    if (id) selectFault(id);
+  }
+  drag=null;
+});
+cv.addEventListener('wheel',function(e){
+  e.preventDefault(); zoomBy(e.deltaY<0?1.1:0.9);
+},{passive:false});
+
+renderInfo(); renderQuakes(); draw();
+
+window.__app = {
+  FAULTS:FAULTS, QUAKES:QUAKES, TAIWAN:TAIWAN,
+  lonLatToXY:lonLatToXY, xyToLonLat:xyToLonLat,
+  dipOffsetKm:dipOffsetKm, dipUnit:dipUnit, pointOnFault:pointOnFault,
+  faultCorners:faultCorners, faultAreaKm2:faultAreaKm2,
+  energyJoules:energyJoules, energyRatio:energyRatio, magRadiusPx:magRadiusPx,
+  nearestFault:nearestFault, filterQuakes:filterQuakes,
+  sectionForFault:sectionForFault, apparentDipDeg:apparentDipDeg,
+  rotate3:rotate3, project:project, worldFromGeo:worldFromGeo,
+  rotateBy:rotateBy, zoomBy:zoomBy, setView:setView,
+  pointInPolygon:pointInPolygon, pickFault:pickFault, computePolys:computePolys,
+  selectFault:selectFault, visibleQuakes:visibleQuakes,
+  state:function(){ return { selectedId:state.selectedId, maxDepth:state.maxDepth,
+    minMag:state.minMag, section:state.section, sectionLat:state.sectionLat,
+    view:{az:view.az,el:view.el,scale:view.scale} }; },
+  setFilters:function(maxDepth,minMag){
+    if(maxDepth!=null)state.maxDepth=maxDepth;
+    if(minMag!=null)state.minMag=minMag;
+    renderQuakes(); draw(); return visibleQuakes().length;
+  },
+  setSection:function(on,lat){
+    state.section=!!on; if(lat!=null)state.sectionLat=lat;
+    syncSectionBtn(); draw(); return state.section;
+  }
+};
+})();
+</script>
+</body>
+</html>
